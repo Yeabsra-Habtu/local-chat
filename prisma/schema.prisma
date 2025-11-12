@@ -1,0 +1,75 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  // Note: This is a placeholder for schema validation
+  // The actual Turso connection is handled by the adapter in lib/prisma.ts
+  url      = "file:./placeholder.db"
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  profile Profile?
+
+  @@map("users")
+}
+
+model Profile {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  is_online Boolean  @default(false)
+  last_seen DateTime @default(now())
+  user_id   String   @unique
+  user      User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  conversations         Conversation[] @relation("ProfileConversations")
+  directMessagePartners Conversation[] @relation("ProfileDMPartners")
+  messages              Message[]
+
+  @@map("profiles")
+}
+
+model Conversation {
+  id            String   @id @default(uuid())
+  title         String
+  created_at    DateTime @default(now())
+  user_id       String
+  is_dm         Boolean  @default(false)
+  other_user_id String?
+
+  owner    Profile  @relation("ProfileConversations", fields: [user_id], references: [id], onDelete: Cascade)
+  otherUser Profile? @relation("ProfileDMPartners", fields: [other_user_id], references: [id])
+  messages Message[]
+
+  @@index([is_dm])
+  @@index([user_id])
+  @@index([other_user_id])
+  @@map("conversations")
+}
+
+model Message {
+  id              String   @id @default(uuid())
+  conversation_id String
+  content         String
+  role            String   // "user" | "assistant"
+  is_ai           Boolean  @default(false)
+  created_at      DateTime @default(now())
+  user_id         String
+
+  conversation Conversation @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+  author       Profile      @relation(fields: [user_id], references: [id])
+
+  @@index([conversation_id])
+  @@index([user_id])
+  @@index([created_at])
+  @@map("messages")
+}
